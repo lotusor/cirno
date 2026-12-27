@@ -131,6 +131,71 @@ document.addEventListener("keydown", (e) => {
   });
 });
 
+/* ---------------------- 封面诗句打字动画（一次性，逗号处停顿，播完光标淡出） ---------------------- */
+const QUOTE_TEXT = "“所有的命运都已写就，\n所有的泪水都将启程”";
+const QUOTE_TYPE_MS = 105;          // 单字间隔
+const QUOTE_PAUSE_COMMA_MS = 680;   // 中文/英文逗号后的呼吸停顿
+const QUOTE_AFTER_LOAD_MS = 150;    // 遮罩退场后的起笔缓冲
+let _quoteTimer = null;
+
+function renderQuoteFull(el) {
+  el.querySelector(".cover-quote-text").innerHTML = escHtml(QUOTE_TEXT).replace(/\n/g, "<br>");
+  el.classList.remove("is-typing");
+}
+
+function playQuoteTypewriter(quoteEl) {
+  if (!quoteEl) return;
+  clearTimeout(_quoteTimer);
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) { renderQuoteFull(quoteEl); return; }
+
+  const textEl = quoteEl.querySelector(".cover-quote-text");
+  const start = () => {
+    if (!quoteEl.isConnected) return;
+    quoteEl.classList.add("is-typing");
+    let i = 0;
+    const step = () => {
+      if (!quoteEl.isConnected) { _quoteTimer = null; return; } // 离开封面即停止
+      if (i >= QUOTE_TEXT.length) {
+        quoteEl.classList.remove("is-typing");
+        _quoteTimer = null;
+        return;
+      }
+      const ch = QUOTE_TEXT[i];
+      i += 1;
+      textEl.innerHTML = escHtml(QUOTE_TEXT.slice(0, i)).replace(/\n/g, "<br>");
+      const delay = (ch === "，" || ch === ",") ? QUOTE_PAUSE_COMMA_MS : (ch === "\n" ? 90 : QUOTE_TYPE_MS);
+      _quoteTimer = setTimeout(step, delay);
+    };
+    step();
+  };
+
+  // 首次进入时 #loader 遮罩仍在淡出，等它从 DOM 移除后再起笔，避免前半句在遮罩下打完
+  let started = false;
+  let fallbackTimer = null;
+  const beginOnce = () => {
+    if (started || !quoteEl.isConnected) return;
+    started = true;
+    clearTimeout(_quoteTimer);
+    start();
+  };
+  const loader = document.getElementById("loader");
+  if (loader && !loader.classList.contains("loader--hidden")) {
+    const mo = new MutationObserver(() => {
+      if (!document.getElementById("loader")) {
+        mo.disconnect();
+        clearTimeout(fallbackTimer);
+        _quoteTimer = setTimeout(beginOnce, QUOTE_AFTER_LOAD_MS);
+      }
+    });
+    mo.observe(document.body, { childList: true });
+    // 兜底：最长 2.6s 若遮罩仍未移除（异常环境）也正常开演
+    fallbackTimer = setTimeout(() => { mo.disconnect(); beginOnce(); }, 2600);
+  } else {
+    _quoteTimer = setTimeout(beginOnce, 250);
+  }
+}
+
 /* ---------------------- 封面（首页） ---------------------- */
 function viewLanding() {
   document.body.classList.remove("on-blog");
@@ -142,7 +207,9 @@ function viewLanding() {
         <img src="assets/avatar.jpg" alt="lotusor 头像" width="128" height="128" />
       </div>
       <p class="cover-kicker">雨霁的blog · 隙里碎笔</p>
-      <p class="cover-quote">“所有的命运都已写就，<br>所有的泪水都将启程”</p>
+      <p class="cover-quote" aria-label="所有的命运都已写就，所有的泪水都将启程">
+        <span class="cover-quote-text" aria-hidden="true"></span><span class="cover-caret" aria-hidden="true"></span>
+      </p>
       <div class="cover-socials">
         ${socials}
         <div class="qq-wrap">
@@ -163,6 +230,7 @@ function viewLanding() {
       </div>
     </section>
   `;
+  playQuoteTypewriter($app.querySelector(".cover-quote"));
 }
 
 /* ---------------------- 文章列表（MY-THINK 进入） ---------------------- */

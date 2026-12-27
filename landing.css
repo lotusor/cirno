@@ -238,6 +238,7 @@ html.theme-anim .drawer-body {
 
 .cover-quote {
   margin: var(--sp-1) 0 var(--sp-3);
+  min-height: 4em; /* 预留两行（line-height:2）高度，打字与换行时下方按钮不跳动 */
   font-family: var(--f-serif);
   font-size: clamp(18px, 2.2vw, 22px);
   line-height: 2;
@@ -247,6 +248,20 @@ html.theme-anim .drawer-body {
   position: relative;
   z-index: 1;
 }
+
+/* 打字光标：仅打字期间显示，完成后淡出，不做常驻循环闪烁 */
+.cover-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.16em;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity .35s ease;
+}
+.cover-quote.is-typing .cover-caret { opacity: .85; }
 
 .cover-socials {
   display: flex;
@@ -1020,6 +1035,7 @@ body.on-blog #app { width: 100%; max-width: 860px; margin: 0 auto; padding: 0 va
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .content-fade-in, .dpanel.is-active { animation: none; }
+  .cover-caret { display: none; transition: none; }
   .loader-bar span { animation: none; }
   .ms-spinner { animation: none; }
   .page-curtain--enter, .page-curtain--exit { animation-duration: .01ms; }
