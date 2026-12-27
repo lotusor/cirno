@@ -66,32 +66,50 @@ document.addEventListener("error", (e) => {
     if (sib) sib.style.display = "grid";
   }
 }, true);
-/* ---------------------- 社交链接（封面用） ---------------------- */
+/* ---------------------- 内联矢量图标（单色 currentColor，统一视觉与零外链请求） ---------------------- */
+const ICONS = {
+  github: '<path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>',
+  bilibili: '<path fill="currentColor" d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z"/>',
+  qq: '<path fill="currentColor" d="M21.395 15.035a39.548 39.548 0 0 0-.803-2.264l-1.079-2.695c.001-.032.014-.562.014-.836C19.526 4.632 17.351 0 12 0S4.474 4.632 4.474 9.241c0 .274.013.804.014.836l-1.08 2.695a38.97 38.97 0 0 0-.802 2.264c-1.021 3.283-.69 4.643-.438 4.673.54.065 2.103-2.472 2.103-2.472 0 1.469.756 3.387 2.394 4.771-.612.188-1.363.479-1.845.835-.434.32-.379.646-.301.778.343.578 5.883.369 7.482.189 1.6.18 7.14.389 7.483-.189.078-.132.132-.458-.301-.778-.483-.356-1.233-.646-1.846-.836 1.637-1.384 2.393-3.302 2.393-4.771 0 0 1.563 2.537 2.103 2.472.251-.03.581-1.39-.438-4.673zM12.662 4.846c.039-1.052.659-1.878 1.385-1.846s1.281.912 1.242 1.964c-.039 1.051-.659 1.878-1.385 1.846s-1.282-.912-1.242-1.964zM9.954 3c.725-.033 1.345.794 1.384 1.846.04 1.052-.517 1.931-1.242 1.963-.726.033-1.346-.794-1.385-1.845C8.672 3.912 9.228 3.033 9.954 3zM7.421 8.294c.194-.43 2.147-.908 4.566-.908h.026c2.418 0 4.372.479 4.566.908a.14.14 0 0 1 .014.061c0 .031-.01.059-.026.083-.163.238-2.333 1.416-4.553 1.416h-.026c-2.221 0-4.39-1.178-4.553-1.416a.136.136 0 0 1-.014-.144zm10.422 8.622c-.22 3.676-2.403 5.987-5.774 6.021h-.137c-3.37-.033-5.554-2.345-5.773-6.021-.081-1.35.001-2.496.147-3.43.318.063.638.122.958.176v3.506s1.658.334 3.318.103v-3.225c.488.027.96.04 1.406.034h.025c1.678.021 3.714-.204 5.683-.594.146.934.227 2.08.147 3.43zM10.48 5.804c.313-.041.542-.409.508-.825-.033-.415-.314-.72-.629-.679-.313.04-.541.409-.508.824.034.417.315.72.629.68zM14.479 5.156c.078.037.221.042.289-.146.035-.095.025-.165-.009-.214-.023-.033-.133-.118-.371-.176-.904-.22-1.341.384-1.405.499-.04.072-.012.176.056.227.067.051.139.037.179-.006.58-.628 1.21-.208 1.261-.184z"/>',
+  nowcoder: '<path fill="currentColor" d="M4.5 19.5v-15h2.8l6.9 9.6V4.5h2.8v15h-2.8l-6.9-9.6v9.6H4.5z"/>',
+  arrowRight: '<path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  arrowLeft: '<path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  musicNote: '<path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/>'
+};
+
+function iconSvg(name, size) {
+  return `<svg viewBox="0 0 24 24" width="${size || 16}" height="${size || 16}" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+}
+
+/* ---------------------- 社交链接（封面用，统一内联 SVG） ---------------------- */
 const SOCIALS = [
-  { name: "Bilibili", url: "https://space.bilibili.com/1806826320?spm_id_from=333.1007.0.0", icon: "https://www.bilibili.com/favicon.ico" },
-  { name: "牛客",     url: "https://www.nowcoder.com/users/130982921",                          icon: "https://www.nowcoder.com/favicon.ico" },
-  { name: "GitHub",   url: "https://github.com/lotusor?tab=stars",                             icon: "https://github.com/favicon.ico" }
+  { name: "Bilibili", url: "https://space.bilibili.com/1806826320?spm_id_from=333.1007.0.0", svg: ICONS.bilibili },
+  { name: "牛客",     url: "https://www.nowcoder.com/users/130982921",                          text: "牛" },
+  { name: "GitHub",   url: "https://github.com/lotusor?tab=stars",                             svg: ICONS.github }
 ];
 
 /* ---------------------- 友站推荐 ---------------------- */
 const FRIENDS = [
-  { name: "emoera", url: "https://emoera.com", icon: "https://emoera.com/favicon.ico" }
+  { name: "emoera", url: "https://emoera.com" }
 ];
 
 function friendLink(f) {
   return `
-    <a class="friend-card glass" href="${escAttr(f.url)}" target="_blank" rel="noopener" title="${escAttr(f.name)}" aria-label="友站：${escAttr(f.name)}">
-      <img src="${escAttr(f.icon)}" alt="${escAttr(f.name)}" loading="lazy" data-fallback="hide" />
-      <span class="friend-fallback">${escHtml(f.name.charAt(0).toUpperCase())}</span>
-      <span>${escHtml(f.name)}</span>
+    <a class="friend-card" href="${escAttr(f.url)}" target="_blank" rel="noopener" title="${escAttr(f.name)}" aria-label="友站：${escAttr(f.name)}（新窗口打开）">
+      <span class="friend-monogram" aria-hidden="true">${escHtml(f.name.charAt(0).toUpperCase())}</span>
+      <span class="friend-name">${escHtml(f.name)}</span>
+      <svg class="friend-arrow" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>`;
 }
 
 function socialLink(s) {
+  const inner = s.text
+    ? `<span class="social-text-mark" aria-hidden="true">${escHtml(s.text)}</span>`
+    : `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">${s.svg}</svg>`;
   return `
-    <a class="social glass" href="${escAttr(s.url)}" target="_blank" rel="noopener" title="${escAttr(s.name)}" aria-label="${escAttr(s.name)}">
-      <img src="${escAttr(s.icon)}" alt="${escAttr(s.name)}" loading="lazy" data-fallback="hide" />
-      <span class="social-fallback">${escHtml(s.name.charAt(0))}</span>
+    <a class="social" href="${escAttr(s.url)}" target="_blank" rel="noopener" title="${escAttr(s.name)}" aria-label="${escAttr(s.name)}（新窗口打开）">
+      ${inner}
     </a>`;
 }
 
@@ -119,23 +137,24 @@ function viewLanding() {
   const socials = SOCIALS.map(socialLink).join("");
   $app.innerHTML = `
     <div class="cover-grid" aria-hidden="true"></div>
-    <section class="cover">
+    <section class="cover" aria-label="博客封面">
       <div class="cover-avatar">
-        <img src="assets/avatar.jpg" alt="lotusor" />
+        <img src="assets/avatar.jpg" alt="lotusor 头像" width="128" height="128" />
       </div>
+      <p class="cover-kicker">雨霁的blog · 隙里碎笔</p>
       <p class="cover-quote">“所有的命运都已写就，<br>所有的泪水都将启程”</p>
       <div class="cover-socials">
         ${socials}
         <div class="qq-wrap">
-          <button class="qq-icon-btn glass" type="button" title="QQ 二维码" aria-label="QQ 二维码" aria-expanded="false" aria-controls="qqQrPanel">
-            <img src="https://im.qq.com/favicon.ico" alt="QQ" loading="lazy" data-fallback="svg" />
+          <button class="qq-icon-btn" type="button" title="QQ 二维码" aria-label="展开 QQ 二维码" aria-expanded="false" aria-controls="qqQrPanel">
+            <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">${ICONS.qq}</svg>
           </button>
           <div class="qq-qr-panel" id="qqQrPanel">
-            <img src="assets/qq-qr.png" alt="QQ 二维码" loading="lazy" />
+            <img src="assets/qq-qr.png" alt="QQ 二维码" loading="lazy" width="132" height="132" />
           </div>
         </div>
       </div>
-      <a class="my-think glass" href="#/blog">MY-THINK →</a>
+      <a class="my-think" href="#/blog"><span>MY-THINK</span>${iconSvg("arrowRight", 15)}</a>
       <div class="friend-sites">
         <p class="friend-sites-title">友站推荐</p>
         <div class="friend-sites-list">
@@ -153,24 +172,24 @@ function viewBlog() {
   const cards = posts.map(postCard).join("");
   $app.innerHTML = `
     <section class="blog-head">
-      <a class="back-link" href="#/">← 返回封面</a>
+      <a class="back-link" href="#/">${iconSvg("arrowLeft", 14)}<span>返回封面</span></a>
+      <p class="section-eyebrow">ARCHIVE</p>
       <h1 class="blog-title">文章</h1>
       <p class="blog-sub">记录用代码理解世界的过程——有些是踩坑，有些是顿悟。</p>
     </section>
-    <div class="post-list">${cards}</div>
-    ${tags.length ? `<h2 class="section-title" style="margin-top:34px">热门标签</h2>
-      <div class="tag-row">${tags.map(([t]) => tagLink(t)).join("")}</div>` : ""}
+    <div class="post-list">${cards || '<p class="empty">还没有发布文章，过段时间再来看看。</p>'}</div>
+    ${tags.length ? `<div class="tag-section"><h2 class="section-title">热门标签</h2>
+      <div class="tag-row">${tags.map(([t]) => tagLink(t)).join("")}</div></div>` : ""}
   `;
 }
 
 function postCard(p) {
   return `
     <article class="post-card">
-      <h2><a href="#/post/${p.id}">${escHtml(p.title)}</a></h2>
       <div class="post-meta">
-        <span>📅 ${escHtml(p.date)}</span>
-        <span>🏷 ${p.tags.map(escHtml).join(" · ")}</span>
+        <span class="meta-item">${iconSvg("calendar", 13)}<time datetime="${escAttr(p.date)}">${escHtml(p.date)}</time></span>
       </div>
+      <h2><a href="#/post/${p.id}">${escHtml(p.title)}</a></h2>
       <p class="post-excerpt">${escHtml(p.excerpt)}</p>
       <div class="tag-row">${p.tags.map(t => tagLink(t)).join("")}</div>
     </article>
@@ -182,12 +201,12 @@ function viewPost(id) {
   if (!p) { viewNotFound(); return; }
   $app.innerHTML = `
     <article class="article">
-      <a class="back-link" href="#/">← 返回文章列表</a>
+      <a class="back-link" href="#/blog">${iconSvg("arrowLeft", 14)}<span>返回文章列表</span></a>
       <header class="article-header">
         <h1>${escHtml(p.title)}</h1>
         <div class="post-meta">
-          <span>📅 ${escHtml(p.date)}</span>
-          <span>🏷 ${p.tags.map(escHtml).join(" · ")}</span>
+          <span class="meta-item">${iconSvg("calendar", 13)}<time datetime="${escAttr(p.date)}">${escHtml(p.date)}</time></span>
+          ${p.tags.length ? `<span class="meta-sep" aria-hidden="true">·</span><span class="meta-item">${p.tags.map(escHtml).join(" / ")}</span>` : ""}
         </div>
       </header>
       <div class="article-body">${renderMarkdown(p.content)}</div>
@@ -207,8 +226,10 @@ function viewTag(tag) {
   const cards = posts.length ? posts.map(postCard).join("")
     : `<p class="empty">这个标签下还没有文章。</p>`;
   $app.innerHTML = `
-    <h2 class="section-title">标签：${escHtml(decoded)} <span class="count">${posts.length} 篇</span></h2>
-    <a class="back-link" href="#/">← 返回首页</a>
+    <div class="standalone-head">
+      <a class="back-link" href="#/blog">${iconSvg("arrowLeft", 14)}<span>返回文章列表</span></a>
+      <h2 class="section-title">标签：${escHtml(decoded)} <span class="count">${posts.length} 篇</span></h2>
+    </div>
     <div class="post-list">${cards}</div>
   `;
 }
@@ -216,7 +237,10 @@ function viewTag(tag) {
 function viewTags() {
   const tags = allTags();
   $app.innerHTML = `
-    <h2 class="section-title">全部标签 <span class="count">${tags.length} 个</span></h2>
+    <div class="standalone-head">
+      <a class="back-link" href="#/blog">${iconSvg("arrowLeft", 14)}<span>返回文章列表</span></a>
+      <h2 class="section-title">全部标签 <span class="count">${tags.length} 个</span></h2>
+    </div>
     <div class="tag-cloud">
       ${tags.map(([t, c]) => `<a class="tag" href="#/tag/${encodeURIComponent(t)}">${escHtml(t)}<span class="tag-count">${escHtml(String(c))}</span></a>`).join("")}
     </div>
@@ -374,111 +398,304 @@ if (document.readyState === "loading") {
   setTimeout(hide, 1100);
 })();
 
-/* ---------------------- 音乐搜索（内联搜索栏 → 写入 NMP 播放器 song-id） ---------------------- */
+/* ---------------------- 音乐搜索（多源降级 + 缓存去重 → 写入 NMP 播放器 song-id） ----------------------
+   背景：NMP 公共网关 nmp.php 改为白名单代理（只放行播放器依赖的 /song/detail、/song/url/v1、/lyric、
+   /playlist/*，/search 在 nginx 层直接返回 404 HTML）。因此：
+   1) 关键词搜索走 GD Studio 曲库 API（返回原生网易云 song id），失败自动回退尝试 NMP 网关 /search；
+   2) 封面与时长复用仍健康的 NMP /song/detail 批量补齐（补齐失败不影响点歌播放，仅显示占位图标）；
+   3) 结果本地缓存（内存 + localStorage，10 分钟新鲜期），避免重复打字触发上游限流（60 次 / 5 分钟）。 */
 (function () {
-  const search   = document.getElementById("musicSearch");
-  const inline   = document.getElementById("msInline");
+  const search    = document.getElementById("musicSearch");
+  const inline    = document.getElementById("msInline");
   const inputWrap = inline ? inline.querySelector(".ms-inline-input-wrap") : null;
-  const input    = document.getElementById("msInput");
-  const results  = document.getElementById("msResults");
-  const status   = document.getElementById("msStatus");
-  const closeBtn = document.getElementById("msClose");
-  if (!search || !inline || !inputWrap || !input || !results) return;
+  const input     = document.getElementById("msInput");
+  const results   = document.getElementById("msResults");
+  const status    = document.getElementById("msStatus");
+  const closeBtn  = document.getElementById("msClose");
+  if (!search || !inline || !inputWrap || !input || !results || !status) return;
 
-  const API = "https://api.hypcvgm.top/NeteaseMiniPlayer/nmp.php";
-  let debounce, player = null, reqId = 0;
+  const NMP_API = "https://api.hypcvgm.top/NeteaseMiniPlayer/nmp.php";
+  const GD_API  = "https://music-api.gdstudio.xyz/api.php";
+  const SEARCH_LIMIT = 15;
+  const SEARCH_TIMEOUT_MS = 8000;
+  const DETAIL_TIMEOUT_MS = 6000;
+  const DEBOUNCE_MS = 350;
+  const CACHE_TTL_MS = 10 * 60 * 1000;
+  const CACHE_MAX_ENTRIES = 30;
+  const CACHE_KEY = "lotusor-song-search-cache:v1";
 
-  const getPlayer = () => (player ||= document.querySelector("nmp-player"));
-  const esc = (s) => String(s).replace(/[&<>"']/g, c =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let debounce = null;
+  let reqId = 0;
+  let activeController = null;
+  const songMap = new Map(); // id -> song，点击/键盘选取时按 id 取对象
+
   const fmtDur = (ms) => {
     const s = Math.round((ms || 0) / 1000);
     if (!s) return "";
     return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
   };
 
-  /* 展开/折叠搜索输入框 */
-  const expand = () => {
-    inputWrap.classList.add("ms-active");
-    closeBtn.hidden = false;
-    setTimeout(() => input.focus(), 50);
-  };
-  const collapse = () => {
-    inputWrap.classList.remove("ms-active");
-    closeBtn.hidden = true;
-    input.value = "";
-    results.innerHTML = "";
-    results.hidden = true;
-    status.textContent = "";
-  };
-
-  /* 点击折叠状态的输入区域 → 展开 */
-  inputWrap.addEventListener("click", (e) => {
-    if (!inputWrap.classList.contains("ms-active")) {
-      e.preventDefault();
-      expand();
-    }
-  });
-
-  closeBtn.addEventListener("click", (e) => { e.stopPropagation(); collapse(); });
-
-  /* 注：原「点击外部收起 / Escape 收起」已移除——搜索现常驻抽屉面板内，
-     抽屉是持久浮层，不需要失焦即清空（否则切换 Tab 会误清结果）。 */
-
-  /* 输入防抖搜索 */
-  input.addEventListener("input", () => {
-    clearTimeout(debounce);
-    const q = input.value.trim();
-    if (!q) { results.innerHTML = ""; results.hidden = true; status.textContent = ""; return; }
-    status.textContent = "搜索中…";
-    const my = ++reqId;
-    debounce = setTimeout(() => doSearch(q, my), 350);
-  });
-
-  async function doSearch(q, my) {
+  function readCache() {
+    try { const v = JSON.parse(localStorage.getItem(CACHE_KEY)); return v && typeof v === "object" ? v : {}; }
+    catch (_) { return {}; }
+  }
+  function getCached(q, maxAge) {
+    const entry = readCache()[q.toLowerCase()];
+    if (!entry || !Array.isArray(entry.songs)) return null;
+    if (Date.now() - entry.ts > maxAge) return null;
+    return entry.songs;
+  }
+  function writeCache(q, songs) {
     try {
-      const res = await fetch(`${API}/search?keywords=${encodeURIComponent(q)}&limit=15`);
-      const data = await res.json();
-      if (my !== reqId) return; // 已有更新的请求，丢弃旧结果
-      const songs = (data.result && data.result.songs) || [];
-      if (!songs.length) { results.innerHTML = ""; results.hidden = true; status.textContent = "无结果"; return; }
+      const all = readCache();
+      const key = q.toLowerCase();
+      delete all[key];
+      all[key] = { ts: Date.now(), songs: songs.slice(0, SEARCH_LIMIT).map(s => ({
+        id: String(s.id), name: s.name, artist: s.artist, cover: s.cover || "", durationMs: s.durationMs || 0
+      })) };
+      const keys = Object.keys(all);
+      if (keys.length > CACHE_MAX_ENTRIES) {
+        keys.sort((a, b) => all[a].ts - all[b].ts)
+          .slice(0, keys.length - CACHE_MAX_ENTRIES)
+          .forEach(k => delete all[k]);
+      }
+      localStorage.setItem(CACHE_KEY, JSON.stringify(all));
+    } catch (_) {}
+  }
 
-      // 批量取封面
-      const ids = songs.map(s => s.id).join(",");
-      const coverMap = {};
-      try {
-        const d2 = await (await fetch(`${API}/song/detail?ids=${ids}`)).json();
-        (d2.songs || []).forEach(s => { if (s.id != null && s.al && s.al.picUrl) coverMap[s.id] = s.al.picUrl; });
-      } catch (_) {}
-
-      results.innerHTML = songs.map(s => {
-        const arts = (s.artists || s.ar || []).map(a => a.name).join("/") || "未知歌手";
-        const cover = coverMap[s.id] || "";
-        const dur = fmtDur(s.duration || s.dt);
-        return `<li class="ms-result" data-id="${s.id}" data-name="${escAttr(s.name)}" data-artist="${escAttr(arts)}" data-cover="${escAttr(cover)}">
-          <span class="ms-cover" ${cover ? `style="background-image:url('${escAttr(cover)}')"` : ""}>♪</span>
-          <span class="ms-meta">
-            <span class="ms-name">${esc(s.name)}</span>
-            <span class="ms-artist">${esc(arts)}</span>
-          </span>
-          <span class="ms-dur">${dur}</span>
-        </li>`;
-      }).join("");
-      results.hidden = false;
-      status.textContent = "";
-    } catch (err) {
-      if (my !== reqId) return;
-      results.innerHTML = ""; results.hidden = true; status.textContent = "失败";
+  async function fetchJSON(url, timeoutMs, outerSignal) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new Error("timeout")), timeoutMs);
+    const onAbort = () => ctrl.abort(outerSignal.reason || new Error("aborted"));
+    if (outerSignal) {
+      if (outerSignal.aborted) ctrl.abort();
+      else outerSignal.addEventListener("abort", onAbort, { once: true });
+    }
+    try {
+      const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const type = res.headers.get("content-type") || "";
+      if (type && !type.includes("json") && !type.includes("text/plain")) throw new Error("non-json response");
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+      if (outerSignal) outerSignal.removeEventListener("abort", onAbort);
     }
   }
 
-  /* 点结果 → 切歌（自动播放 + 记入历史点播记录） */
-  results.addEventListener("click", (e) => {
-    const li = e.target.closest(".ms-result");
-    if (!li) return;
-    playSong({ id: li.dataset.id, name: li.dataset.name, artist: li.dataset.artist, cover: li.dataset.cover });
-    collapse();
+  function normalizeArtist(a) {
+    if (Array.isArray(a)) {
+      return a.map(x => (x && x.name) ? x.name : String(x)).filter(Boolean).join(" / ") || "未知歌手";
+    }
+    return typeof a === "string" && a.trim() ? a : "未知歌手";
+  }
+
+  async function searchViaGd(q, signal) {
+    const url = `${GD_API}?types=search&source=netease&name=${encodeURIComponent(q)}&count=${SEARCH_LIMIT}&pages=1`;
+    const data = await fetchJSON(url, SEARCH_TIMEOUT_MS, signal);
+    if (!Array.isArray(data)) throw new Error("unexpected search payload");
+    return data
+      .filter(s => s && s.id != null && s.id !== "")
+      .slice(0, SEARCH_LIMIT)
+      .map(s => ({
+        id: String(s.id),
+        name: s.name || "未命名歌曲",
+        artist: normalizeArtist(s.artist),
+        cover: "",
+        durationMs: 0
+      }));
+  }
+
+  async function searchViaNmp(q, signal) {
+    const url = `${NMP_API}/search?keywords=${encodeURIComponent(q)}&limit=${SEARCH_LIMIT}`;
+    const data = await fetchJSON(url, SEARCH_TIMEOUT_MS, signal);
+    const list = (data && data.result && data.result.songs) || [];
+    return list.slice(0, SEARCH_LIMIT).map(s => ({
+      id: String(s.id),
+      name: s.name || "未命名歌曲",
+      artist: normalizeArtist(s.ar || s.artists),
+      cover: (s.al && s.al.picUrl) || "",
+      durationMs: s.dt || s.duration || 0
+    }));
+  }
+
+  async function runSearch(q, forceRefresh) {
+    q = String(q || "").trim().slice(0, 60);
+    clearTimeout(debounce);
+    if (activeController) { activeController.abort(); activeController = null; }
+    const my = ++reqId;
+    inputWrap.classList.add("ms-active");
+    if (closeBtn) closeBtn.hidden = !q;
+
+    if (!q) {
+      songMap.clear();
+      results.innerHTML = "";
+      results.hidden = true;
+      status.removeAttribute("role");
+      status.textContent = "";
+      return;
+    }
+
+    const cached = !forceRefresh ? getCached(q, CACHE_TTL_MS) : null;
+    const ctrl = new AbortController();
+    activeController = ctrl;
+
+    if (cached) {
+      presentResults(cached, `共 ${cached.length} 首结果`, false);
+      enrichDetails(cached, my, q);
+      return;
+    }
+
+    showState("loading", `<span class="ms-spinner" aria-hidden="true"></span><span class="ms-state-text">正在搜索「${escHtml(q)}」…</span>`);
+    let songs = null;
+    try {
+      songs = await searchViaGd(q, ctrl.signal);
+    } catch (_) {
+      if (ctrl.signal.aborted) return;
+      try { songs = await searchViaNmp(q, ctrl.signal); } catch (_) { songs = null; }
+    }
+    if (my !== reqId || ctrl.signal.aborted) return;
+
+    if (!songs) {
+      const stale = getCached(q, Number.MAX_SAFE_INTEGER);
+      if (stale && stale.length) {
+        presentResults(stale, "网络暂时异常，展示上次缓存的结果", true);
+        enrichDetails(stale, my, q);
+        return;
+      }
+      songMap.clear();
+      results.innerHTML = "";
+      results.hidden = true;
+      showState("error", `<p class="ms-state-title">搜歌服务暂时不可用</p><p class="ms-state-desc">曲库接口超时或繁忙，请稍后重试</p><button type="button" class="ms-retry" data-query="${escAttr(q)}">重新搜索</button>`);
+      return;
+    }
+
+    if (!songs.length) {
+      songMap.clear();
+      results.innerHTML = "";
+      results.hidden = true;
+      showState("empty", `<p class="ms-state-title">没有找到「${escHtml(q)}」相关歌曲</p><p class="ms-state-desc">试试歌手名、专辑名或缩短关键词</p>`);
+      return;
+    }
+
+    writeCache(q, songs);
+    presentResults(songs, `共 ${songs.length} 首结果 · 点击播放`, false);
+    enrichDetails(songs, my, q);
+  }
+
+  function showState(kind, html) {
+    results.hidden = true;
+    status.setAttribute("role", kind === "error" ? "alert" : "status");
+    status.innerHTML = `<div class="ms-state is-${kind}">${html}</div>`;
+  }
+
+  function presentResults(songs, notice, isWarn) {
+    songMap.clear();
+    songs.forEach(s => songMap.set(String(s.id), s));
+    results.innerHTML = songs.map(s => `
+      <li>
+        <button class="ms-result" type="button" data-id="${escAttr(s.id)}" aria-label="播放 ${escAttr(s.name)} - ${escAttr(s.artist)}">
+          <span class="ms-cover${s.cover ? " has-cover" : ""}"${s.cover ? ` style="background-image:url('${escAttr(s.cover)}')"` : ""}>${iconSvg("musicNote", 15)}</span>
+          <span class="ms-meta">
+            <span class="ms-name">${escHtml(s.name)}</span>
+            <span class="ms-artist">${escHtml(s.artist)}</span>
+          </span>
+          <span class="ms-dur">${s.durationMs ? fmtDur(s.durationMs) : ""}</span>
+        </button>
+      </li>`).join("");
+    results.hidden = false;
+    status.removeAttribute("role");
+    status.innerHTML = `<p class="ms-count${isWarn ? " is-warn" : ""}">${escHtml(notice)}</p>`;
+  }
+
+  async function enrichDetails(songs, my, q) {
+    const need = songs.filter(s => !s.cover || !s.durationMs);
+    if (!need.length) return;
+    try {
+      const ids = need.map(s => s.id).join(",");
+      const d = await fetchJSON(`${NMP_API}/song/detail?ids=${encodeURIComponent(ids)}`, DETAIL_TIMEOUT_MS);
+      if (my !== reqId) return;
+      const meta = new Map();
+      (d.songs || []).forEach(s => {
+        if (s && s.id != null) meta.set(String(s.id), { cover: (s.al && s.al.picUrl) || "", durationMs: s.dt || 0 });
+      });
+      songMap.forEach(song => {
+        const m = meta.get(String(song.id));
+        if (!m) return;
+        if (m.cover) song.cover = m.cover;
+        if (m.durationMs) song.durationMs = m.durationMs;
+        const btn = results.querySelector(`.ms-result[data-id="${CSS.escape(String(song.id))}"]`);
+        if (btn) {
+          if (song.cover) {
+            const coverEl = btn.querySelector(".ms-cover");
+            coverEl.style.backgroundImage = `url("${song.cover}")`;
+            coverEl.classList.add("has-cover");
+          }
+          if (song.durationMs) btn.querySelector(".ms-dur").textContent = fmtDur(song.durationMs);
+        }
+      });
+      writeCache(q, Array.from(songMap.values()));
+    } catch (_) { /* 封面/时长补齐失败时保留音符占位与空时长，不阻断点歌 */ }
+  }
+
+  input.addEventListener("input", () => {
+    clearTimeout(debounce);
+    const q = input.value.trim();
+    if (closeBtn) closeBtn.hidden = !q;
+    if (!q) { runSearch(""); return; }
+    debounce = setTimeout(() => runSearch(q), DEBOUNCE_MS);
   });
+
+  /* 原生 type=search 的清空按钮 / Escape 会触发 search 事件；空值时立即清空结果 */
+  input.addEventListener("search", () => {
+    if (!input.value.trim()) { clearTimeout(debounce); runSearch(""); }
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" && !results.hidden) {
+      const first = results.querySelector(".ms-result");
+      if (first) { e.preventDefault(); first.focus(); }
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      input.value = "";
+      runSearch("");
+    }
+  });
+
+  if (closeBtn) {
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      input.value = "";
+      runSearch("");
+      input.focus();
+    });
+  }
+
+  /* 点结果 → 切歌（保留当前关键词与结果列表方便继续挑歌；playSong 会自动切到「播放」Tab） */
+  results.addEventListener("click", (e) => {
+    const btn = e.target.closest(".ms-result");
+    if (!btn) return;
+    const song = songMap.get(String(btn.dataset.id));
+    if (song) playSong(song);
+  });
+
+  results.addEventListener("keydown", (e) => {
+    const items = Array.from(results.querySelectorAll(".ms-result"));
+    const idx = items.indexOf(document.activeElement);
+    if (idx < 0) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); (items[idx + 1] || items[0]).focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); (items[idx - 1] || items[items.length - 1]).focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); input.focus(); }
+  });
+
+  status.addEventListener("click", (e) => {
+    const btn = e.target.closest(".ms-retry");
+    if (btn) runSearch(btn.dataset.query || input.value, true);
+  });
+
+  /* 切到搜索 Tab 时自动聚焦输入框（不抢其他 Tab 的点击） */
+  const searchTab = document.querySelector('.dtab[data-tab="search"]');
+  if (searchTab) searchTab.addEventListener("click", () => setTimeout(() => input.focus(), 60));
 })();
 
 /* ---------------------- 历史点播记录（本地保存，最多 20 首） ----------------------
@@ -499,21 +716,66 @@ function saveHistory(list) {
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch (_) {}
 }
 
-/* 共享：播放一首歌 —— 写回 song-id + 重试自动播放 + 记入历史（去重置顶、限 20） */
+/* 共享：播放一首歌 —— 写回 song-id + 加载完成后自动起播 + 记入历史（去重置顶、限 20）
+   NMP 的两个实现细节（读包核实）：
+   1) song-id 变化时只有「切歌前 isPlaying=true」才会在加载完成后自动播放；否则就绪后保持暂停。
+   2) getState().isPlaying 在换源中途可能被置为滞留 true（真实 <audio>.paused 仍是 true）；
+      因此判活只看底层 audio.paused，且绝不在 status === "loading" 时调用 play() 干扰换源加载。 */
+let _playIntentToken = 0;
+
+function playAudioIfPaused(p) {
+  try {
+    const core = p.getPlayer && p.getPlayer();
+    const audio = core && core.audio ? (core.audio.audio || core.audio) : null;
+    if (audio && !audio.paused) return true;
+    if (p.play) p.play();
+  } catch (_) { try { p.play && p.play(); } catch (__) {} }
+  return false;
+}
+
 function playSong(song) {
   if (!song || !song.id) return;
   const p = getPlayerEl();
   if (!p) return;
-  p.setAttribute("song-id", song.id);
-  _currentSongId = String(song.id);
-  // NMP 切换歌曲需一点加载时间，多次重试 play() 兜底浏览器/接口延迟
-  let n = 3;
-  (function attempt() {
-    if (!n--) return;
-    setTimeout(() => { try { p.play && p.play(); } catch (_) {} attempt(); }, 900);
-  })();
+  const targetId = String(song.id);
+  const token = ++_playIntentToken;
+  let settled = false;
+  let timer = null;
+
+  const stopIntent = () => {
+    if (settled) return;
+    settled = true;
+    if (timer) { clearInterval(timer); timer = null; }
+    p.removeEventListener("nmpv3:songchange", onSongChange);
+  };
+  function onSongChange(e) {
+    if (token !== _playIntentToken || settled) return;
+    const sid = e.detail && e.detail.song && e.detail.song.id;
+    if (sid != null && String(sid) !== targetId) return;
+    if (playAudioIfPaused(p)) stopIntent();
+  }
+
+  if (p.getAttribute("song-id") !== targetId) {
+    p.addEventListener("nmpv3:songchange", onSongChange);
+    p.setAttribute("song-id", targetId);
+    let ticks = 0;
+    timer = setInterval(() => {
+      if (token !== _playIntentToken || ++ticks > 30) { stopIntent(); return; } // 最长 15s 兜底
+      try {
+        const core = p.getPlayer && p.getPlayer();
+        const audio = core && core.audio ? (core.audio.audio || core.audio) : null;
+        if (audio && !audio.paused && audio.currentTime >= 0) { stopIntent(); return; }
+        const st = p.getState && p.getState();
+        if (st && st.status === "ready" && playAudioIfPaused(p)) stopIntent();
+      } catch (_) {}
+    }, 500);
+  } else {
+    playAudioIfPaused(p);
+  }
+
+  _currentSongId = targetId;
   // 记入历史
-  const list = loadHistory().filter(s => String(s.id) !== String(song.id));
+  const list = loadHistory().filter(s => String(s.id) !== targetId);
   list.unshift({
     id: song.id,
     name: song.name || "未知歌曲",
@@ -558,7 +820,7 @@ function renderHistory() {
       <button class="history-item ${String(s.id) === _currentSongId ? "is-playing" : ""}" type="button"
               data-id="${escAttr(s.id)}" data-name="${escAttr(s.name)}" data-artist="${escAttr(s.artist)}" data-cover="${escAttr(s.cover)}"
               aria-label="播放 ${escAttr(s.name)} - ${escAttr(s.artist)}">
-        <span class="history-cover" ${s.cover ? `style="background-image:url('${escAttr(s.cover)}')"` : ""}>♪</span>
+        <span class="history-cover${s.cover ? " has-cover" : ""}"${s.cover ? ` style="background-image:url('${escAttr(s.cover)}')"` : ""}>${iconSvg("musicNote", 14)}</span>
         <span class="history-meta">
           <span class="history-name">${escHtml(s.name)}</span>
           <span class="history-artist">${escHtml(s.artist)}</span>

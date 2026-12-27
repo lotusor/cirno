@@ -39,6 +39,8 @@
     var p = document.querySelector("nmp-player");
     if (p) { try { p.setAttribute("theme", theme); } catch (_) {} }
   }
+  var ICON_MOON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>';
+  var ICON_SUN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>';
   function syncButton(theme) {
     var btn = document.getElementById("themeToggle");
     if (!btn) return;
@@ -46,7 +48,7 @@
     btn.setAttribute("title", theme === "light" ? "切换到深色模式" : "切换到浅色模式");
     btn.setAttribute("aria-label", theme === "light" ? "切换到深色模式" : "切换到浅色模式");
     var ic = btn.querySelector(".theme-icon");
-    if (ic) ic.textContent = theme === "light" ? "☾" : "☀";
+    if (ic) ic.innerHTML = theme === "light" ? ICON_MOON : ICON_SUN;
   }
 
   function apply(theme) {

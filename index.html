@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; media-src 'self' https: http:; connect-src 'self' https://api.hypcvgm.top https://*.music.126.net; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; media-src 'self' https: http:; connect-src 'self' https://api.hypcvgm.top https://music-api.gdstudio.xyz https://*.music.126.net; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests" />
   <title>lotus · 雨霁的blog</title>
   <meta name="description" content="lotusor 的个人技术博客 — 隙里碎笔，用代码记录思考。" />
   <link rel="icon" type="image/jpeg" href="assets/avatar.jpg" />
@@ -31,7 +31,7 @@
         <span class="brand-name">lotusor</span>
       </a>
       <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换主题" aria-pressed="false">
-        <span class="theme-icon" aria-hidden="true">☀</span>
+        <span class="theme-icon" aria-hidden="true"></span>
       </button>
     </div>
   </header>
@@ -54,21 +54,25 @@
     <div class="drawer-body" id="drawerBody" role="region" aria-label="音乐">
       <!-- 拖拽把手：拖动整个抽屉即移动播放器；右侧为收起按钮 -->
       <div class="drawer-handle" id="drawerHandle" title="按住可拖动">
-        <span class="drawer-grip" aria-hidden="true">⠿</span>
+        <span class="drawer-grip" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="12" height="12"><g fill="currentColor"><circle cx="5" cy="3.5" r="1.2"/><circle cx="11" cy="3.5" r="1.2"/><circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="5" cy="12.5" r="1.2"/><circle cx="11" cy="12.5" r="1.2"/></g></svg>
+        </span>
         <span class="drawer-label">音乐</span>
-        <button class="drawer-collapse" id="drawerCollapse" type="button" aria-label="收起音乐面板">▾</button>
+        <button class="drawer-collapse" id="drawerCollapse" type="button" aria-label="收起音乐面板" title="收起音乐面板">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+        </button>
       </div>
 
       <!-- 选项卡 -->
-      <div class="drawer-tabs" role="tablist">
-        <button class="dtab is-active" type="button" role="tab" data-tab="play" aria-selected="true">播放</button>
-        <button class="dtab" type="button" role="tab" data-tab="search" aria-selected="false">搜索</button>
-        <button class="dtab" type="button" role="tab" data-tab="history" aria-selected="false">历史 <span class="history-count" id="historyCount">0</span></button>
+      <div class="drawer-tabs" role="tablist" aria-label="音乐面板选项卡">
+        <button class="dtab is-active" id="dtab-play" type="button" role="tab" data-tab="play" aria-selected="true" aria-controls="dpanel-play">播放</button>
+        <button class="dtab" id="dtab-search" type="button" role="tab" data-tab="search" aria-selected="false" aria-controls="dpanel-search">搜索</button>
+        <button class="dtab" id="dtab-history" type="button" role="tab" data-tab="history" aria-selected="false" aria-controls="dpanel-history">历史 <span class="history-count" id="historyCount">0</span></button>
       </div>
 
       <!-- 面板 -->
       <div class="drawer-panels">
-        <section class="dpanel is-active" data-panel="play" role="tabpanel">
+        <section class="dpanel is-active" id="dpanel-play" data-panel="play" role="tabpanel" aria-labelledby="dtab-play">
           <!-- auto-pause-on-hidden="false"：NMP v3 默认 true，文档一进 hidden 就自行 pause()，
                切标签页/最小化时音乐会被直接掐断；保活与回前台自愈见 app.js「音乐后台保活」段。 -->
           <nmp-player
@@ -82,21 +86,25 @@
             storage-key="lotusor-blog"></nmp-player>
         </section>
 
-        <section class="dpanel" data-panel="search" role="tabpanel">
+        <section class="dpanel" id="dpanel-search" data-panel="search" role="tabpanel" aria-labelledby="dtab-search">
           <div class="music-dock" id="musicSearch">
             <div class="ms-inline" id="msInline">
               <div class="ms-inline-input-wrap ms-active">
-                <svg class="ms-search-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5Zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14Z"/></svg>
-                <input class="ms-input" id="msInput" type="search" placeholder="搜歌曲" autocomplete="off" aria-label="搜索歌曲" />
-                <button class="ms-close" id="msClose" type="button" aria-label="清空搜索" hidden>✕</button>
+                <svg class="ms-search-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <label class="sr-only" for="msInput">搜索歌曲或歌手</label>
+                <input class="ms-input" id="msInput" type="search" placeholder="歌曲名 / 歌手…" autocomplete="off" maxlength="60" aria-describedby="msStatus" />
+                <button class="ms-close" id="msClose" type="button" aria-label="清空搜索" title="清空" hidden>
+                  <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                </button>
               </div>
-              <ul class="ms-results" id="msResults" hidden></ul>
-              <div class="ms-status" id="msStatus"></div>
+              <ul class="ms-results" id="msResults" aria-label="搜索结果" hidden></ul>
+              <div class="ms-status" id="msStatus" role="status" aria-live="polite"></div>
             </div>
+            <p class="ms-credit">曲库搜索由 <a href="https://music.gdstudio.xyz" target="_blank" rel="noopener">GD 音乐台</a> 提供</p>
           </div>
         </section>
 
-        <section class="dpanel" data-panel="history" role="tabpanel">
+        <section class="dpanel" id="dpanel-history" data-panel="history" role="tabpanel" aria-labelledby="dtab-history">
           <div class="history-dock" id="historyDock">
             <div class="history-panel" id="historyPanel">
               <div class="history-head">
@@ -104,7 +112,7 @@
                 <button class="history-clear" id="historyClear" type="button">清空</button>
               </div>
               <ul class="history-list" id="historyList" aria-label="历史点播记录列表"></ul>
-              <p class="history-empty" id="historyEmpty" hidden>还没有点播记录，搜一首歌试试～</p>
+              <p class="history-empty" id="historyEmpty" hidden>还没有点播记录。切到「搜索」找一首喜欢的歌吧。</p>
             </div>
           </div>
         </section>
