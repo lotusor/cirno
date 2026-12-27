@@ -137,6 +137,9 @@ const QUOTE_TYPE_MS = 105;          // 单字间隔
 const QUOTE_PAUSE_COMMA_MS = 680;   // 中文/英文逗号后的呼吸停顿
 const QUOTE_AFTER_LOAD_MS = 150;    // 遮罩退场后的起笔缓冲
 let _quoteTimer = null;
+let _quoteEntranceDone = false; // 打字仅属于首屏入场过渡，站内切回封面直接显示全文
+const _quoteEntryUrl = location.hash || "#/";
+const _quoteCanPlayOnEntrance = _quoteEntryUrl === "#" || _quoteEntryUrl === "#/" || _quoteEntryUrl === "#/home";
 
 function renderQuoteFull(el) {
   el.querySelector(".cover-quote-text").innerHTML = escHtml(QUOTE_TEXT).replace(/\n/g, "<br>");
@@ -147,7 +150,12 @@ function playQuoteTypewriter(quoteEl) {
   if (!quoteEl) return;
   clearTimeout(_quoteTimer);
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced) { renderQuoteFull(quoteEl); return; }
+  if (reduced || _quoteEntranceDone || !_quoteCanPlayOnEntrance) {
+    renderQuoteFull(quoteEl);
+    _quoteEntranceDone = true;
+    return;
+  }
+  _quoteEntranceDone = true;
 
   const textEl = quoteEl.querySelector(".cover-quote-text");
   const start = () => {
