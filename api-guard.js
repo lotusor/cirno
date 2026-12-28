@@ -24,6 +24,7 @@
   const REQUEST_TIMEOUT_MS = 10000;  // 单次上游请求超时
   const TOTAL_BUDGET_MS = 25000;     // 单次 guardNmp 调用总时间预算
   const MAX_ROUNDS = 2;              // 跨上游最多 2 轮（含 1 次退避重试）
+  const HEDGE_DELAY_MS = 1500;       // 对冲阈值：当前上游未响应超过该时长则并行启动下一个上游
   const RETRYABLE_STATUS = [408, 425, 429, 500, 502, 503, 504];
   const BACKOFF_BASE_MS = 800;
   const RETRY_AFTER_CAP_MS = 5000;
@@ -193,118 +194,186 @@
     });
   }
 
-  /* ---------- NMP 路由容错请求（播放器 fetch 与封面补齐共用） ---------- */
+  /* ---------- NMP 路由容错请求（播放器 fetch 与封面补齐共用） ----------
+     对冲（hedged）策略：主源发出后若 HEDGE_DELAY_MS 内无响应，即并行启动下一个上游，
+     谁先返回有效结果就用谁并取消其余请求；单次请求超时仍为 10s。若上游快速失败
+     （503/网络错误）则无需等待对冲定时器，立即切下一个上游。 */
+  function processAttemptResult(ctx, raw) {
+    const baseLog = {
+      kind: "guard", upstream: ctx.up.id, round: ctx.round, path: ctx.reqPath,
+      originalPath: ctx.path, method: ctx.method, url: sanitizeUrl(ctx.url),
+      durMs: ctx.durMs, timeoutMs: ctx.timeoutMs, hedged: ctx.hedged
+    };
+    if (!raw.okFetch) {
+      const msg = raw.timedOut ? "timeout" : ("network:" + ((raw.error && raw.error.message) || raw.error));
+      return { ok: false, failUpstream: true, error: msg, retryAfterMs: 0, log: Object.assign(baseLog, { ok: false, status: 0, error: msg }) };
+    }
+    const res = raw.res;
+    const headers = pickHeaders(res.headers);
+    const retryAfterMs = parseRetryAfter(headers["retry-after"]);
+    if (!res.ok) {
+      const retriable = RETRYABLE_STATUS.includes(res.status);
+      return {
+        ok: false, failUpstream: retriable, error: "HTTP " + res.status, retryAfterMs,
+        log: Object.assign(baseLog, {
+          ok: false, status: res.status, retriable, retryAfter: headers["retry-after"] || "",
+          headers, bodyHead: sanitizeText(raw.text.slice(0, 240))
+        })
+      };
+    }
+    let data = null;
+    try { data = JSON.parse(raw.text); } catch (_) { data = null; }
+    if (data === null) {
+      return {
+        ok: false, failUpstream: true, error: "non-json body", retryAfterMs: 0,
+        log: Object.assign(baseLog, { ok: false, status: res.status, error: "non-json-body", headers, bodyHead: sanitizeText(raw.text.slice(0, 160)) })
+      };
+    }
+    // 歌曲播放链接：HTTP 200 但 url 为空（版权/节点失败）视为上游失败
+    if (/^\/song\/url(\/v1)?(\?|$)/.test(ctx.path)) {
+      const first = (Array.isArray(data.data) && data.data[0]) || null;
+      const okUrl = !!(first && first.url);
+      const log = Object.assign(baseLog, {
+        ok: okUrl, status: res.status, bizCode: first ? first.code : data.code,
+        retriable: true, headers, bodyHead: sanitizeText(raw.text.slice(0, 160))
+      });
+      if (!okUrl) return { ok: false, failUpstream: true, error: "business: empty url", retryAfterMs, log };
+      const upgraded = upgradeAudioUrlsInJson(data);
+      return { ok: true, response: jsonResponse(upgraded ? JSON.stringify(data) : raw.text, 200, "OK"), log };
+    }
+    if (data && data.code != null && Number(data.code) >= 400) {
+      return {
+        ok: false, failUpstream: true, error: "business code " + data.code, retryAfterMs,
+        log: Object.assign(baseLog, { ok: false, status: res.status, bizCode: data.code, headers, bodyHead: sanitizeText(raw.text.slice(0, 160)) })
+      };
+    }
+    return { ok: true, response: jsonResponse(raw.text, res.status, res.statusText), log: Object.assign(baseLog, { ok: true, status: res.status, headers, bodyHead: sanitizeText(raw.text.slice(0, 120)) }) };
+  }
+
+  function runHedgedRound(candidates, path, init, outerSignal, deadline, round) {
+    return new Promise((resolve) => {
+      let nextIdx = 0;
+      let active = 0;
+      let done = false;
+      let retryAfterMs = 0;
+      let lastError = null;
+      let hedgeTimer = null;
+      const inflight = [];
+      const method = (init && init.method) || "GET";
+
+      const finish = (outcome) => {
+        if (done) return;
+        done = true;
+        clearTimeout(hedgeTimer);
+        inflight.forEach((x) => { if (!x.done) { try { x.ctrl.abort(); } catch (_) {} } });
+        if (outerSignal) outerSignal.removeEventListener("abort", onOuterAbort);
+        resolve(outcome);
+      };
+      const onOuterAbort = () => finish({ ok: false, aborted: true });
+
+      const launchNext = () => {
+        if (done) return;
+        if (outerSignal && outerSignal.aborted) return finish({ ok: false, aborted: true });
+        if (nextIdx >= candidates.length) return;
+        const remaining = deadline - performance.now();
+        if (remaining < 1000) {
+          if (active === 0) finish({ ok: false, lastError: lastError || new Error("budget exhausted"), retryAfterMs });
+          return;
+        }
+        const up = candidates[nextIdx++];
+        const hedged = nextIdx > 1;
+        const reqPath = adaptPathForUpstream(up, path);
+        const url = up.base + reqPath;
+        const timeoutMs = Math.min(REQUEST_TIMEOUT_MS, remaining);
+        const ctrl = new AbortController();
+        let timedOut = false;
+        const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs);
+        const t0 = performance.now();
+        const ctx = { up, reqPath, path, url, method, timeoutMs, hedged, round, durMs: 0 };
+        const record = { ctrl, done: false };
+        inflight.push(record);
+        active++;
+
+        origFetch(url, Object.assign({}, init || {}, { signal: ctrl.signal }))
+          .then(async (res) => {
+            let text = "";
+            try { text = await res.text(); } catch (_) {}
+            return { okFetch: true, res, text };
+          })
+          .catch((error) => ({ okFetch: false, error, timedOut }))
+          .then((raw) => {
+            clearTimeout(timer);
+            record.done = true;
+            active--;
+            const durMs = Math.round(performance.now() - t0);
+            ctx.durMs = durMs;
+            if (done) {
+              // 已被其他上游抢先成功或外层取消：被取消的请求仅记一条诊断日志，不计熔断失败
+              if (!raw.okFetch && raw.error && raw.error.name === "AbortError") {
+                pushLog({
+                  kind: "guard", upstream: up.id, round, path: reqPath, originalPath: path,
+                  method, url: sanitizeUrl(url), durMs, timeoutMs, hedged,
+                  ok: false, hedgedOut: true, error: "aborted-after-hedge"
+                });
+              }
+              return;
+            }
+            const result = processAttemptResult(ctx, raw);
+            if (result.ok) {
+              if (outerSignal && outerSignal.aborted) return finish({ ok: false, aborted: true });
+              markSuccess(up.id);
+              pushLog(result.log);
+              return finish({ ok: true, response: result.response });
+            }
+            if (result.failUpstream) markFailure(up.id); else markSuccess(up.id);
+            if (result.retryAfterMs > retryAfterMs) retryAfterMs = result.retryAfterMs;
+            lastError = new Error(result.error || "upstream failed");
+            pushLog(result.log);
+            if (nextIdx < candidates.length) {
+              clearTimeout(hedgeTimer);
+              launchNext(); // 快速失败：立即切换下一个上游，不等对冲定时器
+            } else if (active === 0) {
+              finish({ ok: false, lastError, retryAfterMs });
+            }
+          });
+
+        if (nextIdx < candidates.length) {
+          clearTimeout(hedgeTimer);
+          hedgeTimer = setTimeout(launchNext, HEDGE_DELAY_MS);
+        }
+      };
+
+      if (outerSignal) {
+        if (outerSignal.aborted) return finish({ ok: false, aborted: true });
+        outerSignal.addEventListener("abort", onOuterAbort, { once: true });
+      }
+      launchNext();
+    });
+  }
+
   async function guardNmp(path, init, opts) {
     opts = opts || {};
     const outerSignal = (init && init.signal) || opts.signal || null;
     const started = performance.now();
     const deadline = started + TOTAL_BUDGET_MS;
-    const method = (init && init.method) || "GET";
     let lastErr = null;
     let lastRetryAfter = 0;
 
     for (let round = 1; round <= MAX_ROUNDS; round++) {
-      for (const up of UPSTREAMS) {
-        if (outerSignal && outerSignal.aborted) throw makeAbortError();
-        const now = Date.now();
-        if (isOpen(up.id, now)) {
-          pushLog({ kind: "guard-skip", upstream: up.id, path, round, reason: "circuit-open" });
-          continue;
-        }
-        const remaining = deadline - performance.now();
-        if (remaining < 1200) break;
-
-        const reqPath = adaptPathForUpstream(up, path);
-        const url = up.base + reqPath;
-        const timeoutMs = Math.min(REQUEST_TIMEOUT_MS, remaining);
-        const att = await attemptFetch(url, init, timeoutMs, outerSignal);
-        const baseLog = {
-          kind: "guard", upstream: up.id, round, path: reqPath, originalPath: path,
-          method, url: sanitizeUrl(url), durMs: att.durMs, timeoutMs, attemptTimeoutMs: REQUEST_TIMEOUT_MS
-        };
-
-        if (!att.res) {
-          if (outerSignal && outerSignal.aborted) {
-            pushLog(Object.assign(baseLog, { ok: false, status: 0, error: "aborted" }));
-            throw makeAbortError();
-          }
-          const msg = att.timedOut ? "timeout" : ("network:" + ((att.error && att.error.message) || att.error));
-          pushLog(Object.assign(baseLog, { ok: false, status: 0, error: msg }));
-          markFailure(up.id);
-          lastErr = new Error(msg);
-          continue;
-        }
-
-        const res = att.res;
-        const headers = pickHeaders(res.headers);
-        let text = "";
-        try { text = await res.text(); } catch (_) {}
-        const retryAfterMs = parseRetryAfter(headers["retry-after"]);
-
-        if (!res.ok) {
-          const retriable = RETRYABLE_STATUS.includes(res.status);
-          pushLog(Object.assign(baseLog, {
-            ok: false, status: res.status, retriable, retryAfter: headers["retry-after"] || "",
-            headers, bodyHead: sanitizeText(text.slice(0, 240))
-          }));
-          if (retriable) markFailure(up.id); else markSuccess(up.id);
-          if (retryAfterMs > lastRetryAfter) lastRetryAfter = retryAfterMs;
-          lastErr = new Error("HTTP " + res.status);
-          continue;
-        }
-
-        let data = null;
-        try { data = JSON.parse(text); } catch (_) { data = null; }
-        if (data === null) {
-          pushLog(Object.assign(baseLog, {
-            ok: false, status: res.status, error: "non-json-body",
-            headers, bodyHead: sanitizeText(text.slice(0, 160))
-          }));
-          markFailure(up.id);
-          lastErr = new Error("non-json body");
-          continue;
-        }
-
-        // 歌曲播放链接：HTTP 200 但 url 为空（版权/节点失败）视为上游失败，继续尝试下一个上游
-        if (/^\/song\/url(\/v1)?(\?|$)/.test(path)) {
-          const first = (Array.isArray(data.data) && data.data[0]) || null;
-          const okUrl = !!(first && first.url);
-          pushLog(Object.assign(baseLog, {
-            ok: okUrl, status: res.status, bizCode: first ? first.code : data.code,
-            retriable: true, headers, bodyHead: sanitizeText(text.slice(0, 160))
-          }));
-          if (!okUrl) {
-            markFailure(up.id);
-            lastErr = new Error("business: empty url");
-            continue;
-          }
-          const upgraded = upgradeAudioUrlsInJson(data);
-          markSuccess(up.id);
-          return jsonResponse(upgraded ? JSON.stringify(data) : text, 200, "OK");
-        }
-
-        if (data && data.code != null && Number(data.code) >= 400) {
-          pushLog(Object.assign(baseLog, {
-            ok: false, status: res.status, bizCode: data.code,
-            headers, bodyHead: sanitizeText(text.slice(0, 160))
-          }));
-          markFailure(up.id);
-          lastErr = new Error("business code " + data.code);
-          continue;
-        }
-
-        markSuccess(up.id);
-        pushLog(Object.assign(baseLog, {
-          ok: true, status: res.status, headers, bodyHead: sanitizeText(text.slice(0, 120))
-        }));
-        return jsonResponse(text, res.status, res.statusText);
+      let candidates = UPSTREAMS.filter((up) => !isOpen(up.id, Date.now()));
+      if (!candidates.length) {
+        // 全部上游都处于熔断期时先清零，避免永久不可用
+        circuits.clear();
+        candidates = UPSTREAMS.slice();
       }
+      const outcome = await runHedgedRound(candidates, path, init, outerSignal, deadline, round);
+      if (outcome.ok) return outcome.response;
+      if (outcome.aborted) throw makeAbortError();
+      if (outcome.retryAfterMs > lastRetryAfter) lastRetryAfter = outcome.retryAfterMs;
+      lastErr = outcome.lastError || lastErr;
 
       if (round < MAX_ROUNDS) {
-        // 若全部上游都被熔断，先清零再进入下一轮，避免永久不可用
-        const allOpen = UPSTREAMS.every((u) => isOpen(u.id, Date.now()));
-        if (allOpen) circuits.clear();
-        const waitMs = backoffMs(round, lastRetryAfter);
+        const waitMs = Math.min(backoffMs(round, lastRetryAfter), Math.max(0, deadline - performance.now() - 1200));
         pushLog({ kind: "guard-backoff", path, round, waitMs, retryAfterUsed: lastRetryAfter > 0 });
         await wait(waitMs);
       }
@@ -411,7 +480,7 @@
 
   window.__lotusMusic = {
     PRIMARY_BASE, UPSTREAMS, SEARCH_PROVIDERS,
-    REQUEST_TIMEOUT_MS, TOTAL_BUDGET_MS, MAX_ROUNDS,
+    REQUEST_TIMEOUT_MS, TOTAL_BUDGET_MS, MAX_ROUNDS, HEDGE_DELAY_MS,
     RETRYABLE_STATUS, RETRY_AFTER_CAP_MS, BACKOFF_BASE_MS,
     fetchNmp: (path, init) => guardNmp(path, init || {}),
     requestJSON, log: pushLog, sanitizeUrl, sanitizeText, parseRetryAfter, backoffMs,
