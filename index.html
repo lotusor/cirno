@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; media-src 'self' https: http:; connect-src 'self' https://api.hypcvgm.top https://music-api.gdstudio.xyz https://*.music.126.net; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:; media-src 'self' https: http:; connect-src 'self' https://api.hypcvgm.top https://music-api.gdstudio.xyz https://zm.wwoyun.cn https://ncm-api.prod.gbclstudio.cn https://api.i-meto.com https://*.music.126.net; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests" />
   <title>lotus · 雨霁的blog</title>
   <meta name="description" content="lotusor 的个人技术博客 — 隙里碎笔，用代码记录思考。" />
   <link rel="icon" type="image/jpeg" href="assets/avatar.jpg" />
@@ -100,7 +100,7 @@
               <ul class="ms-results" id="msResults" aria-label="搜索结果" hidden></ul>
               <div class="ms-status" id="msStatus" role="status" aria-live="polite"></div>
             </div>
-            <p class="ms-credit">曲库搜索由 <a href="https://music.gdstudio.xyz" target="_blank" rel="noopener">GD 音乐台</a> 提供</p>
+            <p class="ms-credit">搜索源：公开音乐 API 聚合（<a href="https://music.gdstudio.xyz" target="_blank" rel="noopener">GD 音乐台</a> 等）· 仅供学习交流</p>
           </div>
         </section>
 
@@ -123,6 +123,8 @@
   <!-- Markdown 解析与代码高亮（CDN） -->
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js" integrity="sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp" crossorigin="anonymous"></script>
+  <!-- 网络容错层：须在 nmpv3.min.js 之前加载，接管播放器对主网关的 fetch -->
+  <script src="api-guard.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/netease-mini-player-v3@3.0.1/dist/nmpv3.min.js" integrity="sha384-dVFutIftZCVtEi9zRc46arcg782UoAfWYquWxigr6hM5rsIblU2bTHWK6NowN8ME" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js" integrity="sha384-eEu5CTj3qGvu9PdJuS+YlkNi7d2XxQROAFYOr59zgObtlcux1ae1Il3u7jvdCSWu" crossorigin="anonymous"></script>
   <script src="app.js"></script>

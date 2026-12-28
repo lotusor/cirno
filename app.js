@@ -474,12 +474,12 @@ if (document.readyState === "loading") {
   setTimeout(hide, 1100);
 })();
 
-/* ---------------------- 音乐搜索（多源降级 + 缓存去重 → 写入 NMP 播放器 song-id） ----------------------
-   背景：NMP 公共网关 nmp.php 改为白名单代理（只放行播放器依赖的 /song/detail、/song/url/v1、/lyric、
-   /playlist/*，/search 在 nginx 层直接返回 404 HTML）。因此：
-   1) 关键词搜索走 GD Studio 曲库 API（返回原生网易云 song id），失败自动回退尝试 NMP 网关 /search；
-   2) 封面与时长复用仍健康的 NMP /song/detail 批量补齐（补齐失败不影响点歌播放，仅显示占位图标）；
-   3) 结果本地缓存（内存 + localStorage，10 分钟新鲜期），避免重复打字触发上游限流（60 次 / 5 分钟）。 */
+/* ---------------------- 音乐搜索（多源稳定链 + 缓存去重 → 写入 NMP 播放器 song-id） ----------------------
+   背景：NMP 公共网关 /search 已白名单 404，且节点池会间歇 503。搜索走独立的多源链（由 api-guard.js
+   配置并按实测稳定性排序）：蓝钦 NCM → GBCL Studio NCM → GD 音乐台 → Mete 音乐 API → NMP 网关兜底；
+   每个源单次 10s 超时、失败立即切换下一个源、连续失败 3 次熔断 30s；全部失败后按退避（尊重
+   Retry-After）再试一轮，仍失败则回退过期缓存或错误态 + 重试按钮。封面与时长由源直接返回或经
+   api-guard 的 /song/detail failover 补齐。结果本地缓存 10 分钟，减少重复请求。 */
 (function () {
   const search    = document.getElementById("musicSearch");
   const inline    = document.getElementById("msInline");
@@ -490,20 +490,59 @@ if (document.readyState === "loading") {
   const closeBtn  = document.getElementById("msClose");
   if (!search || !inline || !inputWrap || !input || !results || !status) return;
 
-  const NMP_API = "https://api.hypcvgm.top/NeteaseMiniPlayer/nmp.php";
-  const GD_API  = "https://music-api.gdstudio.xyz/api.php";
+  const guard = window.__lotusMusic || null;
+  const NMP_API = (guard && guard.PRIMARY_BASE) || "https://api.hypcvgm.top/NeteaseMiniPlayer/nmp.php";
   const SEARCH_LIMIT = 15;
-  const SEARCH_TIMEOUT_MS = 8000;
-  const DETAIL_TIMEOUT_MS = 6000;
+  const SEARCH_TIMEOUT_MS = 10000;   // 单源单次请求超时（与 api-guard 一致）
+  const DETAIL_TIMEOUT_MS = (guard && guard.REQUEST_TIMEOUT_MS) || 10000;
+  const SEARCH_BUDGET_MS = 22000;    // 单次搜索总时间预算
+  const SEARCH_MAX_ROUNDS = 2;       // 全部源失败后按退避再试一轮
+  const SEARCH_BACKOFF_BASE_MS = 800;
+  const SEARCH_BACKOFF_CAP_MS = 3000;
+  const PROVIDER_WINDOW_MS = 60000;
+  const PROVIDER_THRESHOLD = 3;
+  const PROVIDER_OPEN_MS = 30000;
   const DEBOUNCE_MS = 350;
   const CACHE_TTL_MS = 10 * 60 * 1000;
   const CACHE_MAX_ENTRIES = 30;
   const CACHE_KEY = "lotusor-song-search-cache:v1";
+  const DEFAULT_PROVIDERS = [
+    { id: "wwoyun", label: "蓝钦 NCM", kind: "ncm", base: "https://zm.wwoyun.cn" },
+    { id: "gbclstudio", label: "GBCL Studio NCM", kind: "ncm", base: "https://ncm-api.prod.gbclstudio.cn" },
+    { id: "gd", label: "GD 音乐台", kind: "gd", base: "https://music-api.gdstudio.xyz/api.php" },
+    { id: "imeto", label: "Mete 音乐 API", kind: "imeto", base: "https://api.i-meto.com/meting/api" },
+    { id: "nmp", label: "NMP 网关", kind: "nmp", base: NMP_API }
+  ];
 
   let debounce = null;
   let reqId = 0;
   let activeController = null;
   const songMap = new Map(); // id -> song，点击/键盘选取时按 id 取对象
+  const providerCircuits = new Map(); // 搜歌源熔断状态
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function logEvent(entry) {
+    if (guard && guard.log) guard.log(entry);
+  }
+  function providerState(id, now) {
+    const c = providerCircuits.get(id) || { fails: [], openUntil: 0 };
+    if (c.openUntil && now >= c.openUntil) { c.openUntil = 0; c.fails = []; }
+    return c;
+  }
+  function providerOpen(id) {
+    const c = providerState(id, Date.now());
+    return !!c.openUntil && Date.now() < c.openUntil;
+  }
+  function providerFailed(id, err) {
+    const now = Date.now();
+    const c = providerState(id, now);
+    c.fails = c.fails.filter((t) => now - t < PROVIDER_WINDOW_MS);
+    c.fails.push(now);
+    if (c.fails.length >= PROVIDER_THRESHOLD) c.openUntil = now + PROVIDER_OPEN_MS;
+    providerCircuits.set(id, c);
+    if (c.openUntil) logEvent({ kind: "search-circuit-open", provider: id, openMs: PROVIDER_OPEN_MS, error: String((err && err.message) || err) });
+  }
+  function providerOk(id) { providerCircuits.delete(id); }
 
   const fmtDur = (ms) => {
     const s = Math.round((ms || 0) / 1000);
@@ -539,23 +578,23 @@ if (document.readyState === "loading") {
     } catch (_) {}
   }
 
-  async function fetchJSON(url, timeoutMs, outerSignal) {
+  /* 走 api-guard 的 requestJSON（10s 超时 + 结构化日志）；缺失时降级为本地 fetch */
+  async function requestJson(url, opts) {
+    if (guard && guard.requestJSON) return guard.requestJSON(url, opts);
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(new Error("timeout")), timeoutMs);
-    const onAbort = () => ctrl.abort(outerSignal.reason || new Error("aborted"));
-    if (outerSignal) {
-      if (outerSignal.aborted) ctrl.abort();
-      else outerSignal.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || SEARCH_TIMEOUT_MS);
+    const onAbort = () => ctrl.abort();
+    if (opts.signal) {
+      if (opts.signal.aborted) ctrl.abort();
+      else opts.signal.addEventListener("abort", onAbort, { once: true });
     }
     try {
       const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const type = res.headers.get("content-type") || "";
-      if (type && !type.includes("json") && !type.includes("text/plain")) throw new Error("non-json response");
+      if (!res.ok) { const e = new Error("HTTP " + res.status); e.status = res.status; throw e; }
       return await res.json();
     } finally {
       clearTimeout(timer);
-      if (outerSignal) outerSignal.removeEventListener("abort", onAbort);
+      if (opts.signal) opts.signal.removeEventListener("abort", onAbort);
     }
   }
 
@@ -566,33 +605,120 @@ if (document.readyState === "loading") {
     return typeof a === "string" && a.trim() ? a : "未知歌手";
   }
 
-  async function searchViaGd(q, signal) {
-    const url = `${GD_API}?types=search&source=netease&name=${encodeURIComponent(q)}&count=${SEARCH_LIMIT}&pages=1`;
-    const data = await fetchJSON(url, SEARCH_TIMEOUT_MS, signal);
-    if (!Array.isArray(data)) throw new Error("unexpected search payload");
-    return data
-      .filter(s => s && s.id != null && s.id !== "")
-      .slice(0, SEARCH_LIMIT)
-      .map(s => ({
-        id: String(s.id),
-        name: s.name || "未命名歌曲",
-        artist: normalizeArtist(s.artist),
-        cover: "",
-        durationMs: 0
-      }));
+  function buildProviderUrl(p, q) {
+    const enc = encodeURIComponent(q);
+    if (p.kind === "ncm" || p.kind === "nmp") {
+      return `${p.base}/search?keywords=${enc}&limit=${SEARCH_LIMIT}`;
+    }
+    if (p.kind === "gd") {
+      return `${p.base}?types=search&source=netease&name=${enc}&count=${SEARCH_LIMIT}&pages=1`;
+    }
+    if (p.kind === "imeto") {
+      return `${p.base}?server=netease&type=search&id=${enc}&limit=30`;
+    }
+    throw new Error("unknown provider");
   }
 
-  async function searchViaNmp(q, signal) {
-    const url = `${NMP_API}/search?keywords=${encodeURIComponent(q)}&limit=${SEARCH_LIMIT}`;
-    const data = await fetchJSON(url, SEARCH_TIMEOUT_MS, signal);
-    const list = (data && data.result && data.result.songs) || [];
-    return list.slice(0, SEARCH_LIMIT).map(s => ({
-      id: String(s.id),
-      name: s.name || "未命名歌曲",
-      artist: normalizeArtist(s.ar || s.artists),
-      cover: (s.al && s.al.picUrl) || "",
-      durationMs: s.dt || s.duration || 0
-    }));
+  function normalizeSongs(p, data) {
+    if (p.kind === "ncm" || p.kind === "nmp") {
+      const list = (data && data.result && data.result.songs) || [];
+      if (!Array.isArray(list)) throw new Error("unexpected search payload");
+      return list
+        .filter(s => s && s.id != null && s.id !== "")
+        .slice(0, SEARCH_LIMIT)
+        .map(s => ({
+          id: String(s.id),
+          name: s.name || "未命名歌曲",
+          artist: normalizeArtist(s.artists || s.ar),
+          cover: (s.album && (s.album.picUrl || s.album.picUrlStr)) || (s.al && s.al.picUrl) || "",
+          durationMs: s.duration || s.dt || 0
+        }));
+    }
+    if (p.kind === "gd") {
+      if (!Array.isArray(data)) throw new Error("unexpected search payload");
+      return data
+        .filter(s => s && s.id != null && s.id !== "")
+        .slice(0, SEARCH_LIMIT)
+        .map(s => ({
+          id: String(s.id),
+          name: s.name || "未命名歌曲",
+          artist: normalizeArtist(s.artist),
+          cover: "",
+          durationMs: 0
+        }));
+    }
+    if (p.kind === "imeto") {
+      if (!Array.isArray(data)) throw new Error("unexpected search payload");
+      const out = [];
+      const seen = new Set();
+      for (const item of data) {
+        if (!item) continue;
+        const m = /[?&]id=(\d+)/.exec(String(item.url || "")) || /[?&]id=(\d+)/.exec(String(item.lrc || ""));
+        if (!m) continue;
+        const id = m[1];
+        if (seen.has(id)) continue;
+        seen.add(id);
+        out.push({
+          id,
+          name: item.title || item.name || "未命名歌曲",
+          artist: normalizeArtist(item.author || item.artist),
+          cover: "",
+          durationMs: 0
+        });
+        if (out.length >= SEARCH_LIMIT) break;
+      }
+      return out;
+    }
+    throw new Error("unknown provider kind");
+  }
+
+  /* 多源搜索：每源单次尝试（10s 超时）→ 秒切下一个源 → 全失败后退避再试一轮；尊重熔断与 Retry-After */
+  async function searchWithProviders(q, signal) {
+    const providers = (guard && guard.SEARCH_PROVIDERS) || DEFAULT_PROVIDERS;
+    const started = performance.now();
+    const deadline = started + SEARCH_BUDGET_MS;
+    const tried = [];
+    let lastRetryAfter = 0;
+
+    for (let round = 1; round <= SEARCH_MAX_ROUNDS; round++) {
+      let candidates = providers.filter((p) => !providerOpen(p.id));
+      if (!candidates.length) { providerCircuits.clear(); candidates = providers.slice(); }
+
+      for (const p of candidates) {
+        if (signal && signal.aborted) return { aborted: true };
+        const remaining = deadline - performance.now();
+        if (remaining < 1200) break;
+        const timeoutMs = Math.min(SEARCH_TIMEOUT_MS, remaining);
+        tried.push(p.id + "#" + round);
+        try {
+          const data = await requestJson(buildProviderUrl(p, q), {
+            timeoutMs, signal, provider: p.id, label: p.label
+          });
+          if (signal && signal.aborted) return { aborted: true };
+          const songs = normalizeSongs(p, data);
+          providerOk(p.id);
+          logEvent({ kind: "search-success", provider: p.id, label: p.label, query: q, count: songs.length, round, durMs: Math.round(performance.now() - started) });
+          return { songs, provider: p.id, round };
+        } catch (err) {
+          if (signal && signal.aborted) return { aborted: true };
+          if (err && err.retryAfterMs > lastRetryAfter) lastRetryAfter = err.retryAfterMs;
+          providerFailed(p.id, err);
+          logEvent({ kind: "search-provider-failed", provider: p.id, round, error: String((err && err.message) || err) });
+        }
+      }
+
+      if (round < SEARCH_MAX_ROUNDS) {
+        if (providers.every((p) => providerOpen(p.id))) providerCircuits.clear();
+        const waitMs = Math.min(
+          SEARCH_BACKOFF_CAP_MS,
+          Math.max(lastRetryAfter || 0, SEARCH_BACKOFF_BASE_MS * Math.pow(2, round - 1)) + Math.floor(Math.random() * 200)
+        );
+        logEvent({ kind: "search-backoff", query: q, round, waitMs, retryAfterUsed: lastRetryAfter > 0 });
+        await sleep(waitMs);
+      }
+    }
+    logEvent({ kind: "search-final-failure", query: q, tried, durMs: Math.round(performance.now() - started) });
+    return { songs: null, tried };
   }
 
   async function runSearch(q, forceRefresh) {
@@ -623,16 +749,11 @@ if (document.readyState === "loading") {
     }
 
     showState("loading", `<span class="ms-spinner" aria-hidden="true"></span><span class="ms-state-text">正在搜索「${escHtml(q)}」…</span>`);
-    let songs = null;
-    try {
-      songs = await searchViaGd(q, ctrl.signal);
-    } catch (_) {
-      if (ctrl.signal.aborted) return;
-      try { songs = await searchViaNmp(q, ctrl.signal); } catch (_) { songs = null; }
-    }
-    if (my !== reqId || ctrl.signal.aborted) return;
+    const outcome = await searchWithProviders(q, ctrl.signal);
+    if (my !== reqId || ctrl.signal.aborted || (outcome && outcome.aborted)) return;
+    const songs = outcome ? outcome.songs : null;
 
-    if (!songs) {
+    if (songs === null) {
       const stale = getCached(q, Number.MAX_SAFE_INTEGER);
       if (stale && stale.length) {
         presentResults(stale, "网络暂时异常，展示上次缓存的结果", true);
@@ -686,10 +807,21 @@ if (document.readyState === "loading") {
 
   async function enrichDetails(songs, my, q) {
     const need = songs.filter(s => !s.cover || !s.durationMs);
-    if (!need.length) return;
+    if (!need.length) return; // 多数 NCM 源已自带封面与时长，无需额外请求
     try {
       const ids = need.map(s => s.id).join(",");
-      const d = await fetchJSON(`${NMP_API}/song/detail?ids=${encodeURIComponent(ids)}`, DETAIL_TIMEOUT_MS);
+      const path = `/song/detail?ids=${encodeURIComponent(ids)}`;
+      let res;
+      if (guard && guard.fetchNmp) {
+        // 复用 api-guard 的 10s 超时 + 跨上游 failover + 熔断 + 日志管道
+        res = await guard.fetchNmp(path);
+      } else {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), DETAIL_TIMEOUT_MS);
+        try { res = await fetch(NMP_API + path, { signal: ctrl.signal }); } finally { clearTimeout(timer); }
+      }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const d = await res.json();
       if (my !== reqId) return;
       const meta = new Map();
       (d.songs || []).forEach(s => {
@@ -711,7 +843,10 @@ if (document.readyState === "loading") {
         }
       });
       writeCache(q, Array.from(songMap.values()));
-    } catch (_) { /* 封面/时长补齐失败时保留音符占位与空时长，不阻断点歌 */ }
+    } catch (err) {
+      logEvent({ kind: "enrich-failed", query: q, ids: need.map(s => s.id), error: String((err && err.message) || err) });
+      /* 封面/时长补齐失败时保留音符占位与空时长，不阻断点歌 */
+    }
   }
 
   input.addEventListener("input", () => {
@@ -772,6 +907,9 @@ if (document.readyState === "loading") {
   /* 切到搜索 Tab 时自动聚焦输入框（不抢其他 Tab 的点击） */
   const searchTab = document.querySelector('.dtab[data-tab="search"]');
   if (searchTab) searchTab.addEventListener("click", () => setTimeout(() => input.focus(), 60));
+
+  /* 调试钩子：清空搜歌源熔断状态（正常使用会 30s 自动恢复） */
+  if (guard) guard.resetSearchCircuits = () => { providerCircuits.clear(); return true; };
 })();
 
 /* ---------------------- 历史点播记录（本地保存，最多 20 首） ----------------------
